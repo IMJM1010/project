@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>회원 목록 (테스트용)</title>
+</head>
+<body>
+    <h2>회원 관리 목록 (v1.5 기준)</h2>
+    <p th:if="${message}" th:text="${message}" style="color: green; font-weight: bold;"></p>
+
+    <form th:action="@{/members}" method="get">
+        <input type="text" name="keyword" th:value="${keyword}" placeholder="이름 / 전화번호 / 로그인ID">
+        <button type="submit">검색</button>
+        <a th:href="@{/members/new}"><button type="button">신규 가입 / 재가입</button></a>
+    </form>
+    <br>
+
+    <table border="1" cellpadding="6" cellspacing="0">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>로그인ID</th>
+                <th>이름</th>
+                <th>전화번호</th>
+                <th>권한</th>
+                <th>상태</th>
+                <th>노쇼횟수</th>
+                <th>예약제한 종료일</th>
+                <th>탈퇴일시</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="m : ${members}">
+                <td th:text="${m.memberId}"></td>
+                <td><a th:href="@{/members/{id}(id=${m.memberId})}" th:text="${m.loginId}"></a></td>
+                <td th:text="${m.memberName}"></td>
+                <td th:text="${m.phoneNumber}"></td>
+                <td th:text="${m.role}"></td>
+                <td th:text="${m.status}"></td>
+                <td th:text="${m.noShowCount}"></td>
+                <td th:text="${m.reservationBlockUntil}"></td>
+                <td th:text="${m.deactivatedAt}"></td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>
