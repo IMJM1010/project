@@ -1,8 +1,8 @@
-# 볼링장 3번 담당: 레인·이용 관리 (v1.5 · 독립 실행용)
+# 볼링장 3번 담당: 레인·이용 관리 (회의 명세 v1.1)
 
 ## 개발 환경
 - JDK 21, Spring Boot 4.2.0, Maven, Spring JDBC, Spring Security, Thymeleaf, Oracle JDBC (ojdbc17), H2
-- 회원/예약 담당 코드와 통합 전의 독립 실행 프로젝트입니다. 상세 기준: [v1.5 명세 반영 및 통합 주의사항](docs/V15_MIGRATION.md).
+- 11월 30일 ERD의 6개 테이블·42개 컬럼을 사용합니다. 이 폴더는 3번 담당 기능의 실행·검증 단위입니다.
 - 이전 문서의 Java 17, Boot 3.5.7, 한글 DB 상태값 및 USAGE_SEQ 안내는 이전 버전 기준이며 최신 코드에 적용하지 않습니다.
 
 ## 로컬 H2 데모 실행 (PowerShell)
@@ -27,13 +27,15 @@ java, javac, Maven의 Java version이 모두 21인지 확인합니다. release v
 ## 주요 기능
 - 영업시간 13:00~24:00 (Asia/Seoul), Oracle 세션 시간대 통일
 - 레인 조회, 고장/점검 처리, 대체 레인 재배정 및 실패 표시, 점검 완료
-- 실제 방문 인원 확인, 개별 이용 시작/종료, 미사용, 전체 종료, 이용시간 연장, 추가 레인 배정
+- 첫 이용과 실제 인원 저장을 같은 트랜잭션에서 처리하고 예약 시작 후 정확히 15분부터 첫 일반 시작을 거부합니다.
+- 노쇼 정정 후 재개, 시설 지연 재시도, 미종료 경고 및 종료시각 정정,
+  개별 이용 시작/종료, 미사용, 전체 종료, 이용시간 연장, 추가 레인 배정
 - RESERVATION_LANE 독립 PK 및 USAGE의 배정 ID FK, 영문 상태값
 - Spring Security 관리자 권한, CSRF, Spring JDBC 트랜잭션 및 공통 레인 잠금
-- 팀 공통 잠금 규칙, 인증, 영업 마감 및 재배정실패 복구 정책은 통합 전 협의가 필요합니다.
+- 모든 일정 변경은 레인 1~10을 먼저 잠급니다. 고장 배정 교체는 예약 단위로 처리합니다.
 
 ## Oracle 19c 연결
-Oracle 초기화는 자동 실행되지 않습니다. 먼저 sql/00_check_oracle.sql로 읽기 전용 점검을 진행합니다. sql/03_v15_schema_fresh_only.sql은 기존 프로젝트 테이블이 없는 개인 테스트 스키마 전용이며 기존 데이터 마이그레이션 스크립트가 아닙니다. 기존 BAK_V15_* 테이블이 있는 경우 docs/V15_MIGRATION.md를 먼저 읽으세요. 신규 테이블이 일부 존재하는 상태에서는 재실행하지 않습니다. IDENTITY는 팀 합의 전의 제안입니다.
+개인용 빈 스키마에서 `sql/03_v11_schema_fresh_only.sql` 실행 후 `sql/05_seed_oracle_test_only.sql`을 실행합니다. 기존 공유 DB에는 1번 담당자가 배포한 v1.1 스키마를 사용합니다. 이전 v1.5 SQL은 이전 버전 재현용입니다.
 
 SSH 터널을 사용하는 경우 학교 정책에 따라 허용된 터널을 먼저 연결합니다.
 
@@ -46,13 +48,13 @@ $env:DB_PASSWORD="<ORACLE_PASSWORD>"
 mvn spring-boot:run
 ```
 
-Oracle 로그인에는 활성 상태의 ADMIN 회원 및 BCrypt 비밀번호 해시가 필요합니다. DB 비밀번호는 Git에 커밋하지 않습니다. 기존 DB 담당자의 스키마가 v1.5와 일치하지 않으면 연결 후 SQL 오류가 발생할 수 있습니다.
+Oracle 로그인은 MEMBER_IDENTITY에 연결된 차단되지 않은 ADMIN 계정과 BCrypt 해시를 확인합니다.
 
 ## 검증 및 통합
 - H2 테스트와 Oracle 테스트는 별도로 수행합니다.
-- 이 업그레이드 커밋은 편집 환경에서 Maven 빌드 및 실제 DB 테스트를 실행하지 않았습니다.
-- 기존 문서보다 [V15_MIGRATION.md](docs/V15_MIGRATION.md)를 우선합니다.
-- 팀 스키마와 인터페이스를 합의하기 전 main으로 병합하지 않습니다.
+- 1번의 노쇼 스케줄러·관리자 정정 서비스는 같은 트랜잭션에서 공통 잠금 후 `UsageRepository.claimNoShow(reservationId, time)`을 호출합니다. 반환값이 true인 경우에만 제재를 판정합니다. 정정이 커밋된 뒤 관리자가 3번의 `resumeCorrectedReservation`을 호출합니다. 재개 실패는 이미 커밋된 정정에 영향을 주지 않습니다.
+- 2번 예약 담당자는 중복 검사 시 interval 끝점이 맞닿는 예약을 허용하고, 수정 중인 예약을 제외합니다. 점유 기간은 배정 시작에서 유효 예약 종료까지입니다.
+- 4번 화면 연동은 `UsageController`의 시작·재배정·재개·종료시각 정정 요청과 `findUnfinishedUsages()`를 사용합니다.
 
 ## Oracle 테스트 데이터 준비
 DDL 및 초기 레인 생성 이후, 별도의 개인 테스트 스키마에서만 실행합니다. 이미 입력된 데이터가 있으면 시드가 중단됩니다. Windows PowerShell에서 프로젝트 컴파일 후:
