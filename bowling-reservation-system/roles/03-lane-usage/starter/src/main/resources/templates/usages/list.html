@@ -2,6 +2,11 @@
 <header><strong>BOWLIO · 레인/이용 관리</strong><nav><a th:href="@{/lanes}">레인 현황</a><a th:href="@{/usages}">이용 기록</a></nav></header>
 <main><h1>실제 이용 기록</h1><p class="muted">예약된 레인별 실제 시작·종료 시간을 기록합니다.</p>
 <div th:if="${message}" class="notice" th:text="${message}"></div><div th:if="${error}" class="notice error" th:text="${error}"></div>
+<section class="panel" th:if="${!unfinished.isEmpty()}"><h2>전날까지 종료되지 않은 이용</h2>
+ <form th:each="u : ${unfinished}" method="post" th:action="@{/usages/{id}/correct-end(id=${u.usageId})}">
+  <span th:text="|${u.laneNumber}번 레인 · 예약 ${u.reservationId} · 시작 ${u.actualStartTime}|"></span>
+  <label>확인한 실제 종료시각 <input type="datetime-local" step="1" required name="actualEnd"></label><button>종료시각 정정</button>
+ </form></section>
 <div class="panel" style="overflow:auto"><table><thead><tr><th>기록</th><th>예약</th><th>레인</th><th>회원</th><th>시작</th><th>종료</th><th>상태</th><th>작업</th></tr></thead><tbody>
 <tr th:each="u : ${usages}"><td th:text="${u.usageId}"></td><td th:text="${u.reservationId}"></td><td th:text="|${u.laneNumber}번|"></td><td th:text="${u.memberName}"></td>
 <td th:text="${u.actualStartTime == null ? '-' : #temporals.format(u.actualStartTime,'yyyy-MM-dd HH:mm')}"></td>

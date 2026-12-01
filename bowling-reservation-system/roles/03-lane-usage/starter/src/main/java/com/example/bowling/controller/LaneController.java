@@ -10,8 +10,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Controller @RequestMapping("/lanes")
 public class LaneController {
  private final LaneRepository lanes;private final LaneService service;
- public LaneController(LaneRepository lanes,LaneService service){this.lanes=lanes;this.service=service;}
- @GetMapping public String list(Model m){m.addAttribute("lanes",service.findLanes());return "lanes/list";}
+ private final UsageService usage;
+ public LaneController(LaneRepository lanes,LaneService service,UsageService usage){this.lanes=lanes;this.service=service;this.usage=usage;}
+ @GetMapping public String list(Model m){m.addAttribute("lanes",service.findLanes());m.addAttribute("unfinishedCount",usage.findUnfinishedUsages().size());return "lanes/list";}
  @GetMapping("/{id}") public String detail(@PathVariable long id,Model m){m.addAttribute("lane",lanes.findOne(id));m.addAttribute("schedules",lanes.schedules(id));m.addAttribute("lanes",service.findLanes());return "lanes/detail";}
  @PostMapping("/{id}/status") public String change(@PathVariable long id,@RequestParam String status,RedirectAttributes r){
   try{

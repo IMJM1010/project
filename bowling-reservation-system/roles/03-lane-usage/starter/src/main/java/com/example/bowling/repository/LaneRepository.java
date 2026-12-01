@@ -35,10 +35,10 @@ public class LaneRepository {
  }
  public List<LaneSchedule> schedules(long id){
   return jdbc.query("""
-  SELECT rl.reservation_lane_id,r.reservation_id,m.member_name,rl.assigned_start_time,r.reservation_end_time,r.status,rl.usage_status,r.person_count,r.actual_person_count
+  SELECT rl.reservation_lane_id,r.reservation_id,COALESCE(m.member_name,'탈퇴 회원'),rl.assigned_start_time,r.reservation_end_time,r.status,rl.usage_status,r.person_count,r.actual_person_count,r.cancel_reason
   FROM RESERVATION_LANE rl JOIN RESERVATION r ON r.reservation_id=rl.reservation_id
-  JOIN MEMBER m ON m.member_id=r.member_id WHERE rl.lane_id=?
+  LEFT JOIN MEMBER m ON m.identity_id=r.identity_id WHERE rl.lane_id=?
   ORDER BY rl.assigned_start_time DESC FETCH FIRST 30 ROWS ONLY
-  """,(rs,i)->new LaneSchedule(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getTimestamp(4).toLocalDateTime(),rs.getTimestamp(5).toLocalDateTime(),rs.getString(6),rs.getString(7),rs.getInt(8),(Integer)rs.getObject(9,Integer.class)),id);
+  """,(rs,i)->new LaneSchedule(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getTimestamp(4).toLocalDateTime(),rs.getTimestamp(5).toLocalDateTime(),rs.getString(6),rs.getString(7),rs.getInt(8),(Integer)rs.getObject(9,Integer.class),rs.getString(10)),id);
  }
 }
