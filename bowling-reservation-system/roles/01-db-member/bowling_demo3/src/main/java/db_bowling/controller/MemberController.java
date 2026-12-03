@@ -22,9 +22,16 @@ public class MemberController {
         this.noShowService = noShowService;
     }
 
+    @GetMapping("/login")
+    public String loginForm() {
+        return "members/login";
+    }
+
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("members", memberService.getAllMembers());
+    public String list(@SessionAttribute Long memberId, Model model) {
+        Member actor = memberService.getValidatedMember(memberId);
+        if (!"ADMIN".equals(actor.getRole())) return "redirect:/members/" + memberId;
+        model.addAttribute("members", memberService.getAllMembers(memberId));
         return "members/list";
     }
 
@@ -40,37 +47,24 @@ public class MemberController {
         try {
             memberService.register(phoneNumber, loginId, password, memberName);
             ra.addFlashAttribute("message", "회원가입이 완료되었습니다.");
-            return "redirect:/members";
+            return "redirect:/members/login";
         } catch (BusinessException e) {
             ra.addFlashAttribute("error", e.getMessage());
             return "redirect:/members/new";
         }
     }
 
-    @PostMapping("/login")
-    public String login(@RequestParam String loginId, @RequestParam String password,
-                        HttpSession session, RedirectAttributes ra) {
-        try {
-            Member member = memberService.login(loginId, password);
-            session.setAttribute("LOGIN_MEMBER_ID", member.getMemberId());
-            ra.addFlashAttribute("message", "로그인 되었습니다.");
-        } catch (BusinessException e) {
-            ra.addFlashAttribute("error", e.getMessage());
-        }
-        return "redirect:/members";
-    }
-
     @PostMapping("/logout")
     public String logout(HttpSession session, RedirectAttributes ra) {
         session.invalidate();
         ra.addFlashAttribute("message", "로그아웃 되었습니다.");
-        return "redirect:/members";
+        return "redirect:/members/login";
     }
 
     @GetMapping("/{memberId}")
-    public String detail(@PathVariable Long memberId, Model model, RedirectAttributes ra) {
+    public String detail(@SessionAttribute("memberId") Long actorId, @PathVariable Long memberId, Model model, RedirectAttributes ra) {
         try {
-            model.addAttribute("member", memberService.getMemberDetail(memberId));
+            model.addAttribute("member", memberService.getMemberDetail(actorId, memberId));
             return "members/detail";
         } catch (BusinessException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -79,10 +73,10 @@ public class MemberController {
     }
 
     @PostMapping("/{memberId}/edit")
-    public String update(@PathVariable Long memberId, @RequestParam String memberName,
+    public String update(@SessionAttribute("memberId") Long actorId, @PathVariable Long memberId, @RequestParam String memberName,
                          @RequestParam(required = false) String password, RedirectAttributes ra) {
         try {
-            memberService.updateMember(memberId, memberName, password);
+            memberService.updateMember(actorId, memberId, memberName, password);
             ra.addFlashAttribute("message", "회원정보가 수정되었습니다.");
         } catch (BusinessException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -91,24 +85,30 @@ public class MemberController {
     }
 
     @PostMapping("/{memberId}/withdraw")
-    public String withdraw(@PathVariable Long memberId, @RequestParam(required = false) String password,
+    public String withdraw(@SessionAttribute("memberId") Long actorId, @PathVariable Long memberId, @RequestParam(required = false) String password,
                            HttpSession session, RedirectAttributes ra) {
         try {
-            memberService.withdraw(memberId, password);
-            if (memberId.equals(session.getAttribute("LOGIN_MEMBER_ID"))) session.invalidate();
+            memberService.withdraw(actorId, memberId, password);
+            session.invalidate();
             ra.addFlashAttribute("message", "회원 탈퇴(계정 삭제)가 완료되었습니다.");
-            return "redirect:/members";
+            return "redirect:/members/login";
         } catch (BusinessException e) {
             ra.addFlashAttribute("error", e.getMessage());
             return "redirect:/members/" + memberId;
         }
     }
 
+    @PostMapping("/noshow/correct")
+    public String correctFromForm(@RequestParam Long reservationId, @RequestParam String reason,
+                                  HttpSession session, RedirectAttributes ra) {
+        return correctNoShow(reservationId, reason, session, ra);
+    }
+
     @PostMapping("/noshow/{reservationId}/correct")
     public String correctNoShow(@PathVariable Long reservationId, @RequestParam String reason,
                                 HttpSession session, RedirectAttributes ra) {
         try {
-            Member admin = memberService.getValidatedMember((Long) session.getAttribute("LOGIN_MEMBER_ID"));
+            Member admin = memberService.getValidatedMember((Long) session.getAttribute("memberId"));
             noShowService.correctNoShow(admin, reservationId, reason);
             ra.addFlashAttribute("message", "노쇼 정정 및 차단 재판정이 완료되었습니다.");
         } catch (BusinessException e) {

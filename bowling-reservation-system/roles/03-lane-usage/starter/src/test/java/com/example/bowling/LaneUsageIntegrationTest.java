@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Import;
 import java.time.*;
-import java.sql.Timestamp;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,15 +25,15 @@ class LaneUsageIntegrationTest {
   @Bean @Primary Clock testClock(){return Clock.fixed(NOW.atZone(ZoneId.of("Asia/Seoul")).toInstant(),ZoneId.of("Asia/Seoul"));}
  }
  @BeforeEach void alignFixtures(){
-  jdbc.update("UPDATE RESERVATION SET reservation_start_time=?,reservation_end_time=? WHERE reservation_id IN (1001,1002)",Timestamp.valueOf(NOW.minusMinutes(15).plusSeconds(1)),Timestamp.valueOf(NOW.plusMinutes(45)));
-  jdbc.update("UPDATE RESERVATION_LANE SET assigned_start_time=? WHERE reservation_id IN (1001,1002)",Timestamp.valueOf(NOW.minusMinutes(15).plusSeconds(1)));
-  jdbc.update("UPDATE RESERVATION SET reservation_start_time=?,reservation_end_time=? WHERE reservation_id=1003",Timestamp.valueOf(NOW.minusDays(1)),Timestamp.valueOf(NOW.minusDays(1).plusHours(1)));
-  jdbc.update("UPDATE RESERVATION_LANE SET assigned_start_time=? WHERE reservation_id=1003",Timestamp.valueOf(NOW.minusDays(1)));
-  jdbc.update("UPDATE USAGE SET actual_start_time=?,actual_end_time=? WHERE usage_id=5001",Timestamp.valueOf(NOW.minusDays(1)),Timestamp.valueOf(NOW.minusDays(1).plusMinutes(55)));
+  jdbc.update("UPDATE RESERVATION SET reservation_start_time=?,reservation_end_time=? WHERE reservation_id IN (1001,1002)",NOW.minusMinutes(15).plusSeconds(1),NOW.plusMinutes(45));
+  jdbc.update("UPDATE RESERVATION_LANE SET assigned_start_time=? WHERE reservation_id IN (1001,1002)",NOW.minusMinutes(15).plusSeconds(1));
+  jdbc.update("UPDATE RESERVATION SET reservation_start_time=?,reservation_end_time=? WHERE reservation_id=1003",NOW.minusDays(1),NOW.minusDays(1).plusHours(1));
+  jdbc.update("UPDATE RESERVATION_LANE SET assigned_start_time=? WHERE reservation_id=1003",NOW.minusDays(1));
+  jdbc.update("UPDATE USAGE SET actual_start_time=?,actual_end_time=? WHERE usage_id=5001",NOW.minusDays(1),NOW.minusDays(1).plusMinutes(55));
  }
  private void booking(long id,long member,LocalDateTime start,LocalDateTime end,long lane){
-  jdbc.update("INSERT INTO RESERVATION(reservation_id,identity_id,reservation_start_time,reservation_end_time,person_count,status) VALUES(?,?,?,?,1,'CONFIRMED')",id,member,Timestamp.valueOf(start),Timestamp.valueOf(end));
-  jdbc.update("INSERT INTO RESERVATION_LANE(reservation_id,lane_id,assigned_start_time) VALUES(?,?,?)",id,lane,Timestamp.valueOf(start));
+  jdbc.update("INSERT INTO RESERVATION(reservation_id,identity_id,reservation_start_time,reservation_end_time,person_count,status) VALUES(?,?,?,?,1,'CONFIRMED')",id,member,start,end);
+  jdbc.update("INSERT INTO RESERVATION_LANE(reservation_id,lane_id,assigned_start_time) VALUES(?,?,?)",id,lane,start);
  }
  private String status(long id){return repo.booking(id).status().name();}
  @Test void initial(){assertThat(lanes.findAll()).hasSize(10);assertThat(lanes.findOne(9).laneStatus()).isEqualTo("MAINTENANCE");}
@@ -57,13 +56,13 @@ class LaneUsageIntegrationTest {
  @Test void startsAtThirteenAndExtends(){usage.startUsage(101,3);usage.extendReservation(1001,30);assertThat(repo.booking(1001).end()).isEqualTo(NOW.plusMinutes(75));}
  @Test void memberOverlapBlocksExtension(){usage.startUsage(101,3);booking(2001,101,NOW.plusMinutes(45),NOW.plusMinutes(105),6);assertThatThrownBy(()->usage.extendReservation(1001,30)).isInstanceOf(BusinessException.class);assertThat(repo.booking(1001).end()).isEqualTo(NOW.plusMinutes(45));}
  @Test void oneLaneConflictBlocksWholeExtension(){usage.startUsage(102,6);booking(2002,103,NOW.plusMinutes(45),NOW.plusMinutes(105),3);assertThatThrownBy(()->usage.extendReservation(1002,30)).isInstanceOf(BusinessException.class);assertThat(repo.booking(1002).end()).isEqualTo(NOW.plusMinutes(45));}
- @Test void afterMidnightBlocked(){jdbc.update("UPDATE RESERVATION SET reservation_end_time=? WHERE reservation_id=1001",Timestamp.valueOf(NOW.toLocalDate().atTime(23,30)));usage.startUsage(101,3);assertThatThrownBy(()->usage.extendReservation(1001,60)).isInstanceOf(BusinessException.class);}
+ @Test void afterMidnightBlocked(){jdbc.update("UPDATE RESERVATION SET reservation_end_time=? WHERE reservation_id=1001",NOW.toLocalDate().atTime(23,30));usage.startUsage(101,3);assertThatThrownBy(()->usage.extendReservation(1001,60)).isInstanceOf(BusinessException.class);}
  @Test void partialFinishThenStartRemaining(){long first=usage.startUsage(102,6);usage.endUsage(first);usage.startUsage(103,null);assertThat(status(1002)).isEqualTo("IN_USE");}
  @Test void earlyCompletionKeepsSlot(){long id=usage.startUsage(101,3);usage.endUsage(id);assertThat(repo.conflict(1,NOW,NOW.plusMinutes(1),9999)).isTrue();assertThat(repo.conflict(1,NOW.plusMinutes(45),NOW.plusMinutes(60),9999)).isFalse();}
  @Test void unusedAllocationKeepsSlot(){usage.startUsage(102,6);usage.markUnused(103);assertThat(repo.conflict(3,NOW,NOW.plusMinutes(1),9999)).isTrue();}
  @Test void addedLaneStartsAtCurrentTime(){usage.startUsage(101,3);usage.addLane(1001,5,null);assertThat(repo.assignment(1001,5).start()).isEqualTo(NOW);}
  private void reachedBoundary(long id){
-  jdbc.update("UPDATE RESERVATION SET reservation_start_time=? WHERE reservation_id=?",Timestamp.valueOf(NOW.minusMinutes(15)),id);
+  jdbc.update("UPDATE RESERVATION SET reservation_start_time=? WHERE reservation_id=?",NOW.minusMinutes(15),id);
  }
  @Test void exactlyFifteenMinutesBlocksFirstStartEvenBeforeScan(){
   reachedBoundary(1001);
@@ -93,9 +92,12 @@ class LaneUsageIntegrationTest {
  @Test void missingEndCanBeCorrectedTheFollowingDay(){
   long id=usage.startUsage(101,3);
   LocalDateTime start=NOW.minusDays(1);
-  jdbc.update("UPDATE USAGE SET actual_start_time=? WHERE usage_id=?",Timestamp.valueOf(start),id);
+  jdbc.update("UPDATE USAGE SET actual_start_time=? WHERE usage_id=?",start,id);
   assertThat(usage.findUnfinishedUsages()).extracting("usageId").contains(id);
   assertThatThrownBy(()->usage.correctUnfinishedEnd(id,NOW.plusSeconds(1))).isInstanceOf(BusinessException.class);
+  assertThatThrownBy(()->usage.endUsage(id)).isInstanceOf(BusinessException.class);
+  assertThatThrownBy(()->usage.finishReservation(1001)).isInstanceOf(BusinessException.class);
+  assertThat(repo.usage(id).end()).isNull();
   usage.correctUnfinishedEnd(id,start.plusMinutes(30));
   assertThat(repo.usage(id).end()).isEqualTo(start.plusMinutes(30));
   assertThat(usage.findUnfinishedUsages()).isEmpty();
@@ -126,7 +128,7 @@ class LaneUsageIntegrationTest {
     UPDATE RESERVATION SET status='CANCELLED',cancelled_at=?,cancel_reason='NO_SHOW_CORRECTED',
     no_show_processed_at=?,no_show_corrected_at=?,no_show_corrected_by=103,no_show_correction_reason='방문 확인'
     WHERE reservation_id=1001
-    """,Timestamp.valueOf(NOW),Timestamp.valueOf(NOW.minusMinutes(1)),Timestamp.valueOf(NOW));
+    """,NOW,NOW.minusMinutes(1),NOW);
   jdbc.update("UPDATE RESERVATION_LANE SET usage_status='UNUSED' WHERE reservation_id=1001");
  }
  @Test void correctionSurvivesFailedResumeAndSuccessfulRetryUsesRemainingTime(){

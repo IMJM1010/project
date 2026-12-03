@@ -1,24 +1,19 @@
-# 01-db-member (DB 초기 스키마 및 회원 관리)
+# v1.1 DB 및 회원 관리
 
-## 1. 담당 범위
-- **전체 DB 스키마 및 더미데이터 생성 (`sql/01_schema_and_dummy.sql`)**
-  - 시퀀스 4개 (`SEQ_MEMBER_ID`, `SEQ_LANE_ID`, `SEQ_RESERVATION_ID`, `SEQ_USAGE_ID`)
-  - 테이블 5개 (`MEMBER`, `LANE`, `RESERVATION`, `RESERVATION_LANE`, `USAGE`)
-  - 무결성 정책: `ON DELETE CASCADE` 미사용 (예약 이력이 존재하는 회원은 삭제 차단)
-- **회원(MEMBER) CRUD 및 검색 기능 구현**
+이 모듈이 예약 및 레인·이용 모듈을 불러와 같은 데이터베이스와 로그인 세션으로 실행합니다. Java 21을 사용하며, 빌드 명령과 Oracle 환경변수는 [통합 실행 안내](../../../README.md)를 참고하세요.
 
-## 2. 환경변수 설정 (`application.properties`)
-보안을 위해 실제 DB 계정 정보는 하드코딩하지 않고 환경변수로 관리합니다.
-- `DB_URL`: `jdbc:oracle:thin:@localhost:1521/XEPDB1`
-- `DB_USERNAME`: Oracle 사용자명
-- `DB_PASSWORD`: Oracle 비밀번호
+## 스키마
 
-## 3. 주요 엔드포인트 (UI 연동용)
-| HTTP | URL | 설명 | View |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/members` | 회원 목록 조회 및 이름/연락처 검색 (`?keyword=`) | `members/list` |
-| `GET` | `/members/new` | 신규 회원 등록 폼 | `members/form` |
-| `POST` | `/members` | 신규 회원 등록 처리 | `redirect:/members` |
-| `GET` | `/members/{id}` | 회원 상세 조회 및 수정 폼 | `members/detail` |
-| `POST` | `/members/{id}/edit` | 회원 정보 수정 처리 | `redirect:/members/{id}` |
-| `POST` | `/members/{id}/delete` | 회원 삭제 처리 (예약 이력 존재 시 차단) | `redirect:/members` |
+빈 Oracle 스키마를 준비할 때 `sql/01_schema_and_dummy.sql`을 사용합니다. `MEMBER_IDENTITY`는 전화번호와 제재 이력을 보존하고, `MEMBER`는 현재 로그인 계정을 저장합니다. 예약·레인·배정·이용을 포함해 총 6개 테이블입니다.
+
+## 회원 화면
+
+| 기능 | 경로 | 접근 |
+|---|---|---|
+| 로그인 | `/members/login` | 공개 |
+| 회원가입 | `/members/new` | 공개 |
+| 회원 목록 | `/members` | 관리자. 일반 회원은 본인 상세로 이동 |
+| 회원 상세 | `/members/{id}` | 본인 또는 관리자 |
+| 정보 수정 | `POST /members/{id}/edit` | 본인 |
+| 자진 탈퇴 | `POST /members/{id}/withdraw` | 본인 비밀번호 확인. 진행 중인 예약이나 이용이 있으면 거절 |
+| 노쇼 정정 | `POST /members/noshow/{reservationId}/correct` | 관리자 |

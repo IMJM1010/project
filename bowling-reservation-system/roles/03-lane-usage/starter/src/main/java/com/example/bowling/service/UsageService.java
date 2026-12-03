@@ -80,12 +80,16 @@ public class UsageService {
   Assignment a = repo.assignment(u.assignmentId());
   repo.lockBooking(a.reservationId());
   LocalDateTime time=now();
+  if (!u.start().toLocalDate().isBefore(time.toLocalDate()))
+   throw new BusinessException("당일 이용은 일반 종료로 처리하세요.");
   if (actualEnd==null || actualEnd.isAfter(time) || actualEnd.isBefore(u.start()))
    throw new BusinessException("확인한 종료시각은 실제 시작과 현재 사이여야 합니다.");
   closeUsage(u,a,actualEnd,time);
   refresh(a.reservationId(),time);
  }
  void finishInternal(UsageState u,Assignment a,LocalDateTime n){
+  if (u.start().toLocalDate().isBefore(n.toLocalDate()))
+   throw new BusinessException("이전 영업일의 이용은 실제 종료시각을 확인해 정정하세요.");
   closeUsage(u,a,n,n);
  }
  private void closeUsage(UsageState u, Assignment a, LocalDateTime actualEnd, LocalDateTime n) {

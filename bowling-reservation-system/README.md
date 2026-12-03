@@ -54,7 +54,16 @@
 - **개발 환경:** IntelliJ IDEA 또는 VS Code
 - **협업:** GitHub 브랜치 + Pull Request
 
-현재 단계에서는 **코드를 넣지 않았으며 역할 및 설계 문서만 작성**했습니다. 실제 구현 방식과 라이브러리 버전은 팀 회의 후 확정합니다.
+### v1.1 통합 실행
+
+Java 21과 Maven으로 이 폴더(`bowling-reservation-system`)에서 실행합니다.
+
+```sh
+mvn clean package
+java -jar roles/01-db-member/bowling_demo3/target/demo-0.0.1-SNAPSHOT.jar
+```
+
+빌드 시 세 모듈의 테스트는 H2에서 실행합니다. 서버를 시작하기 전에 v1.1 스키마와 레인 1~10이 있는 Oracle DB의 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 설정하세요. `/members/login`에서 로그인하면 회원은 본인 정보와 예약을 조회하고 관리자는 회원 목록에서 레인·이용 관리 화면으로 이동할 수 있습니다.
 
 ## 5. 4인 역할별 업무 안내
 | 담당 | 역할 폴더 | 구현 책임 |

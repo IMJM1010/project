@@ -18,10 +18,10 @@ public class LockManager {
 
     public void lockAllLanes() {
         try {
-            jdbcTemplate.queryForList(
-                "SELECT lane_id FROM LANE WHERE lane_id BETWEEN 1 AND 10 ORDER BY lane_id ASC FOR UPDATE WAIT 5",
-                Long.class
-            );
+            for (long lane = 1; lane <= 10; lane++) {
+                jdbcTemplate.queryForObject("SELECT lane_id FROM LANE WHERE lane_id = ? FOR UPDATE WAIT 5",
+                        Long.class, lane);
+            }
         } catch (PessimisticLockingFailureException e) {
             throw new BusinessException(ErrorCode.LOCK_TIMEOUT);
         }
@@ -55,17 +55,4 @@ public class LockManager {
         }
     }
 
-    public void lockReservations(List<Long> reservationIds) {
-        if (reservationIds == null || reservationIds.isEmpty()) return;
-        try {
-            for (Long id : new TreeSet<>(reservationIds)) {
-                jdbcTemplate.queryForList(
-                    "SELECT reservation_id FROM RESERVATION WHERE reservation_id = ? FOR UPDATE WAIT 5",
-                    Long.class, id
-                );
-            }
-        } catch (PessimisticLockingFailureException e) {
-            throw new BusinessException(ErrorCode.LOCK_TIMEOUT);
-        }
-    }
 }

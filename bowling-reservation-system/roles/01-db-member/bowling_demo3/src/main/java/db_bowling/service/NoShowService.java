@@ -1,138 +1,77 @@
 package db_bowling.service;
 
+import com.example.bowling.repository.UsageRepository;
 import db_bowling.common.BusinessException;
 import db_bowling.common.ErrorCode;
-import db_bowling.common.LockManager;
 import db_bowling.domain.Member;
 import db_bowling.domain.MemberIdentity;
 import db_bowling.repository.MemberIdentityRepository;
 import db_bowling.repository.MemberRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import db_bowling.reservation.dao.ReservationDao;
+import db_bowling.reservation.dto.ReservationDto.CancelReason;
+import db_bowling.reservation.service.ReservationService;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class NoShowService {
-
-    private static final Logger log = LoggerFactory.getLogger(NoShowService.class);
-
     private final JdbcTemplate jdbcTemplate;
     private final MemberIdentityRepository identityRepository;
     private final MemberRepository memberRepository;
-    private final LockManager lockManager;
+    private final ReservationDao locks;
+    private final UsageRepository usage;
+    private final ReservationService reservations;
+    private final MemberService memberService;
+    private final Clock clock;
 
-    public NoShowService(JdbcTemplate jdbcTemplate,
-                         MemberIdentityRepository identityRepository,
-                         MemberRepository memberRepository,
-                         LockManager lockManager) {
+    public NoShowService(JdbcTemplate jdbcTemplate, MemberIdentityRepository identityRepository,
+                         MemberRepository memberRepository, ReservationDao locks, UsageRepository usage,
+                         ReservationService reservations, MemberService memberService, Clock clock) {
         this.jdbcTemplate = jdbcTemplate;
         this.identityRepository = identityRepository;
         this.memberRepository = memberRepository;
-        this.lockManager = lockManager;
-    }
-
-    @Scheduled(fixedDelay = 60000)
-    public void scanAndProcessNoShows() {
-        LocalDateTime now = LocalDateTime.now();
-        List<Long> candidateIds = jdbcTemplate.queryForList(
-            "SELECT r.reservation_id FROM RESERVATION r " +
-            "WHERE r.status = 'CONFIRMED' AND r.no_show_processed_at IS NULL " +
-            "AND r.reservation_start_time + INTERVAL '15' MINUTE <= ? " +
-            "AND NOT EXISTS (SELECT 1 FROM USAGE u JOIN RESERVATION_LANE rl ON u.reservation_lane_id = rl.reservation_lane_id WHERE rl.reservation_id = r.reservation_id) " +
-            "ORDER BY r.reservation_start_time ASC, r.reservation_id ASC",
-            Long.class, Timestamp.valueOf(now)
-        );
-
-        for (Long reservationId : candidateIds) {
-            try {
-                processSingleNoShow(reservationId);
-            } catch (Exception e) {
-                log.error("자동 노쇼 처리 오류 - reservationId={}", reservationId, e);
-            }
-        }
+        this.locks = locks;
+        this.usage = usage;
+        this.reservations = reservations;
+        this.memberService = memberService;
+        this.clock = clock;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
-    public void processSingleNoShow(Long reservationId) {
-        lockManager.lockAllLanes();
+    public void processSingleNoShow(long reservationId) {
+        locks.lockAllLanes();
+        var booking = usage.booking(reservationId);
+        long identityId = booking.identityId();
+        locks.lockAccounts(Set.of(identityId));
+        locks.lockReservations(List.of(reservationId));
 
-        var rows = jdbcTemplate.queryForList(
-            "SELECT reservation_id, identity_id, reservation_start_time FROM RESERVATION WHERE reservation_id = ?",
-            reservationId
-        );
-        if (rows.isEmpty()) return;
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!usage.claimNoShow(reservationId, now)) return;
+        LocalDateTime eventTime = booking.start().plusMinutes(15);
+        if (memberRepository.countValidNoShowsInWindow(identityId, eventTime) < 3) return;
+        var account = memberRepository.findByIdentityId(identityId);
+        if (account.isPresent() && "ADMIN".equals(account.get().getRole())) return;
 
-        var row = rows.get(0);
-        Long identityId = ((Number) row.get("identity_id")).longValue();
-        LocalDateTime eventTime = ((Timestamp) row.get("reservation_start_time")).toLocalDateTime().plusMinutes(15);
-
-        lockManager.lockIdentities(List.of(identityId));
-        memberRepository.findByIdentityId(identityId).ifPresent(m -> lockManager.lockMembers(List.of(m.getMemberId())));
-        lockManager.lockReservations(List.of(reservationId));
-
-        LocalDateTime now = LocalDateTime.now();
-        if (now.isBefore(eventTime)) return;
-
-        int updated = jdbcTemplate.update(
-            "UPDATE RESERVATION SET status = 'NO_SHOW', no_show_processed_at = ?, updated_at = ? " +
-            "WHERE reservation_id = ? AND status = 'CONFIRMED' AND no_show_processed_at IS NULL " +
-            "AND NOT EXISTS (SELECT 1 FROM USAGE u JOIN RESERVATION_LANE rl ON u.reservation_lane_id = rl.reservation_lane_id WHERE rl.reservation_id = RESERVATION.reservation_id)",
-            Timestamp.valueOf(now), Timestamp.valueOf(now), reservationId
-        );
-        if (updated == 0) return;
-
-        jdbcTemplate.update("UPDATE RESERVATION_LANE SET usage_status = 'UNUSED' WHERE reservation_id = ? AND usage_status = 'WAITING'", reservationId);
-
-        if (memberRepository.countValidNoShowsInWindow(identityId, eventTime) >= 3) {
-            executeForcedWithdrawal(identityId, now, eventTime);
-        }
-    }
-
-    private void executeForcedWithdrawal(Long identityId, LocalDateTime processedAt, LocalDateTime eventTime) {
-        MemberIdentity identity = identityRepository.findById(identityId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.SYSTEM_ERROR));
-
-        if (!identity.isBanned()) {
-            identityRepository.updateBanStatus(identityId, true, processedAt, eventTime);
-        }
-
-        List<Long> remainingResIds = jdbcTemplate.queryForList(
-            "SELECT reservation_id FROM RESERVATION WHERE identity_id = ? AND status IN ('CONFIRMED', 'REALLOCATION_FAILED') ORDER BY reservation_id ASC",
-            Long.class, identityId
-        );
-        if (!remainingResIds.isEmpty()) {
-            lockManager.lockReservations(remainingResIds);
-            jdbcTemplate.update(
-                "UPDATE RESERVATION SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = 'NO_SHOW_WITHDRAWAL', updated_at = ? " +
-                "WHERE identity_id = ? AND status IN ('CONFIRMED', 'REALLOCATION_FAILED')",
-                Timestamp.valueOf(processedAt), Timestamp.valueOf(processedAt), identityId
-            );
-            jdbcTemplate.update(
-                "UPDATE RESERVATION_LANE SET usage_status = 'UNUSED' WHERE reservation_id IN " +
-                "(SELECT reservation_id FROM RESERVATION WHERE identity_id = ? AND status = 'CANCELLED' AND cancel_reason = 'NO_SHOW_WITHDRAWAL') AND usage_status = 'WAITING'",
-                identityId
-            );
-        }
-
-        memberRepository.findByIdentityId(identityId).ifPresent(m -> {
-            if (!"ADMIN".equals(m.getRole())) memberRepository.deleteMemberAccount(m.getMemberId());
-        });
+        MemberIdentity identity = identityRepository.findById(identityId).orElseThrow();
+        if (!identity.isBanned()) identityRepository.updateBanStatus(identityId, true, now, eventTime);
+        reservations.cancelRemainingReservations(identityId, CancelReason.NO_SHOW_WITHDRAWAL, now);
+        account.ifPresent(m -> memberRepository.deleteMemberAccount(m.getMemberId()));
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void correctNoShow(Member admin, Long reservationId, String reason) {
         if (!"ADMIN".equals(admin.getRole())) throw new BusinessException(ErrorCode.FORBIDDEN);
-        if (reason == null || reason.isBlank()) throw new BusinessException(ErrorCode.INVALID_STATE, "정정 사유를 입력하세요.");
+        if (reason == null || reason.isBlank() || reason.trim().codePointCount(0, reason.trim().length()) > 500) throw new BusinessException(ErrorCode.INVALID_STATE, "정정 사유는 1~500자로 입력하세요.");
 
-        lockManager.lockAllLanes();
+        locks.lockAllLanes();
 
         var rows = jdbcTemplate.queryForList(
             "SELECT identity_id FROM RESERVATION WHERE reservation_id = ?",
@@ -142,17 +81,18 @@ public class NoShowService {
 
         Long identityId = ((Number) rows.get(0).get("identity_id")).longValue();
 
-        lockManager.lockIdentities(List.of(identityId, admin.getIdentityId()));
-        lockManager.lockMembers(List.of(admin.getMemberId()));
-        lockManager.lockReservations(List.of(reservationId));
+        locks.lockAccounts(new HashSet<>(List.of(identityId, admin.getIdentityId())));
+        Member currentAdmin = memberService.getValidatedMember(admin.getMemberId());
+        if (!"ADMIN".equals(currentAdmin.getRole())) throw new BusinessException(ErrorCode.FORBIDDEN);
+        locks.lockReservations(List.of(reservationId));
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
         int updated = jdbcTemplate.update(
             "UPDATE RESERVATION SET status = 'CANCELLED', cancelled_at = ?, cancel_reason = 'NO_SHOW_CORRECTED', " +
             "no_show_corrected_at = ?, no_show_corrected_by = ?, no_show_correction_reason = ?, updated_at = ? " +
             "WHERE reservation_id = ? AND status = 'NO_SHOW' AND no_show_corrected_at IS NULL",
-            Timestamp.valueOf(now), Timestamp.valueOf(now), admin.getMemberId(), reason.trim(),
-            Timestamp.valueOf(now), reservationId
+            now, now, admin.getMemberId(), reason.trim(),
+            now, reservationId
         );
         if (updated == 0) throw new BusinessException(ErrorCode.INVALID_STATE, "정정 가능한 NO_SHOW 예약이 아닙니다.");
 

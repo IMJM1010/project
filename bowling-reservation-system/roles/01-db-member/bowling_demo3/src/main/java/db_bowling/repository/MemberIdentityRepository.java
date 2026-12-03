@@ -9,7 +9,6 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -27,11 +26,9 @@ public class MemberIdentityRepository {
         mi.setIdentityId(rs.getLong("identity_id"));
         mi.setPhoneNumber(rs.getString("phone_number"));
         mi.setBanned(rs.getInt("is_banned") == 1);
-        Timestamp bannedAt = rs.getTimestamp("banned_at");
-        mi.setBannedAt(bannedAt != null ? bannedAt.toLocalDateTime() : null);
-        Timestamp banEndAt = rs.getTimestamp("ban_window_end_at");
-        mi.setBanWindowEndAt(banEndAt != null ? banEndAt.toLocalDateTime() : null);
-        mi.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
+        mi.setBannedAt(rs.getObject("banned_at", LocalDateTime.class));
+        mi.setBanWindowEndAt(rs.getObject("ban_window_end_at", LocalDateTime.class));
+        mi.setCreatedAt(rs.getObject("created_at", LocalDateTime.class));
         return mi;
     };
 
@@ -57,7 +54,7 @@ public class MemberIdentityRepository {
         String sql = "INSERT INTO MEMBER_IDENTITY (phone_number, is_banned) VALUES (?, 0)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
-            PreparedStatement ps = con.prepareStatement(sql, new String[]{"identity_id"});
+            PreparedStatement ps = con.prepareStatement(sql, new String[]{"IDENTITY_ID"});
             ps.setString(1, phoneNumber);
             return ps;
         }, keyHolder);
@@ -68,8 +65,8 @@ public class MemberIdentityRepository {
         jdbcTemplate.update(
             "UPDATE MEMBER_IDENTITY SET is_banned = ?, banned_at = ?, ban_window_end_at = ? WHERE identity_id = ?",
             banned ? 1 : 0,
-            bannedAt != null ? Timestamp.valueOf(bannedAt) : null,
-            banWindowEndAt != null ? Timestamp.valueOf(banWindowEndAt) : null,
+            bannedAt,
+            banWindowEndAt,
             identityId
         );
     }

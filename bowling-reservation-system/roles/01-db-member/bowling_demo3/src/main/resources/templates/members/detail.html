@@ -19,6 +19,7 @@
         <li>최근 30일 유효 노쇼: <strong th:text="${member.recentNoShowCount} + '회'"></strong></li>
     </ul>
 
+    <section th:if="${member.memberId == session.memberId}">
     <hr>
     <h3>회원정보 수정</h3>
     <form th:action="@{/members/{id}/edit(id=${member.memberId})}" method="post">
@@ -28,12 +29,17 @@
     </form>
 
     <hr>
+    <div th:if="${member.role != 'ADMIN'}">
     <h3>회원 탈퇴 (계정 물리 삭제)</h3>
     <form th:action="@{/members/{id}/withdraw(id=${member.memberId})}" method="post">
-        <p>본인 확인 비밀번호: <input type="password" name="password" placeholder="관리자 테스트 시 비워도 됨"></p>
+        <p>본인 확인 비밀번호: <input type="password" name="password" autocomplete="current-password" required></p>
         <button type="submit" onclick="return confirm('정말 탈퇴하시겠습니까? 계정 정보는 삭제되지만 제재 이력은 보존됩니다.');">탈퇴하기</button>
     </form>
 
-    <p style="margin-top: 20px;"><a th:href="@{/members}">목록으로 돌아가기</a></p>
+    </div>
+    </section>
+    <p th:if="${member.memberId == session.memberId and member.role == 'MEMBER'}"><a th:href="@{/api/reservations}">내 예약 조회</a></p>
+    <p th:if="${member.memberId != session.memberId or member.role == 'ADMIN'}"><a th:href="@{/members}">회원 목록</a></p>
+    <form th:action="@{/logout}" method="post"><button>로그아웃</button></form>
 </body>
 </html>

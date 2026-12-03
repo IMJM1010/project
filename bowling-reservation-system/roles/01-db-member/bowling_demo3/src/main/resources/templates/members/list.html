@@ -10,24 +10,8 @@
     <div th:if="${message}" style="color: green; margin-bottom: 10px;" th:text="${message}"></div>
     <div th:if="${error}" style="color: red; margin-bottom: 10px;" th:text="${error}"></div>
 
-    <!-- 테스트용 간편 로그인/로그아웃 바 -->
-    <div style="margin-bottom: 15px; padding: 10px; border: 1px solid #ccc;">
-        <div th:if="${session.LOGIN_MEMBER_ID == null}">
-            <form th:action="@{/members/login}" method="post" style="display:inline;">
-                아이디: <input type="text" name="loginId" placeholder="admin01" required>
-                비밀번호: <input type="password" name="password" placeholder="admin1234" required>
-                <button type="submit">로그인</button>
-            </form>
-        </div>
-        <div th:if="${session.LOGIN_MEMBER_ID != null}">
-            <span>로그인 중인 회원 PK: <strong th:text="${session.LOGIN_MEMBER_ID}"></strong></span>
-            <form th:action="@{/members/logout}" method="post" style="display:inline; margin-left: 10px;">
-                <button type="submit">로그아웃</button>
-            </form>
-        </div>
-    </div>
-
-    <p><a th:href="@{/members/new}">+ 신규 회원가입</a></p>
+    <nav><a th:href="@{/lanes}">레인 관리</a> · <a th:href="@{/usages}">이용 기록</a></nav>
+    <form th:action="@{/logout}" method="post"><button>로그아웃</button></form>
 
     <table border="1" cellpadding="8" cellspacing="0">
         <thead>
@@ -59,8 +43,8 @@
     <!-- 관리자 전용 노쇼 정정 테스트 폼 -->
     <div style="margin-top: 20px; padding: 10px; border: 1px solid #999;">
         <h4>[관리자 전용] 노쇼 수동 정정</h4>
-        <form id="correctForm" method="post" onsubmit="this.action='/members/noshow/' + document.getElementById('resId').value + '/correct';">
-            예약 ID: <input type="number" id="resId" required style="width: 80px;">
+        <form th:action="@{/members/noshow/correct}" method="post">
+            예약 ID: <input type="number" name="reservationId" min="1" required style="width: 80px;">
             정정 사유: <input type="text" name="reason" placeholder="예: 시스템 오류 정정" required>
             <button type="submit">노쇼 정정 실행</button>
         </form>

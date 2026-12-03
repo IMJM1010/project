@@ -10,7 +10,6 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -32,8 +31,8 @@ public class MemberRepository {
         m.setPasswordHash(rs.getString("password_hash"));
         m.setMemberName(rs.getString("member_name"));
         m.setRole(rs.getString("role"));
-        m.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
-        m.setUpdatedAt(rs.getTimestamp("updated_at").toLocalDateTime());
+        m.setCreatedAt(rs.getObject("created_at", LocalDateTime.class));
+        m.setUpdatedAt(rs.getObject("updated_at", LocalDateTime.class));
         return m;
     };
 
@@ -89,7 +88,7 @@ public class MemberRepository {
         String sql = "INSERT INTO MEMBER (identity_id, login_id, password_hash, member_name, role) VALUES (?, ?, ?, ?, 'MEMBER')";
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
-            PreparedStatement ps = con.prepareStatement(sql, new String[]{"member_id"});
+            PreparedStatement ps = con.prepareStatement(sql, new String[]{"MEMBER_ID"});
             ps.setLong(1, identityId);
             ps.setString(2, loginId);
             ps.setString(3, passwordHash);
@@ -126,9 +125,9 @@ public class MemberRepository {
     public int countValidNoShowsInWindow(Long identityId, LocalDateTime asOf) {
         Integer cnt = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM RESERVATION WHERE identity_id = ? AND status = 'NO_SHOW' " +
-            "AND reservation_start_time > ? - INTERVAL '30' DAY - INTERVAL '15' MINUTE " +
-            "AND reservation_start_time <= ? - INTERVAL '15' MINUTE",
-            Integer.class, identityId, Timestamp.valueOf(asOf), Timestamp.valueOf(asOf)
+            "AND reservation_start_time > ? AND reservation_start_time <= ?",
+            Integer.class, identityId, asOf.minusDays(30).minusMinutes(15),
+            asOf.minusMinutes(15)
         );
         return cnt != null ? cnt : 0;
     }
