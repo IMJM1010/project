@@ -8,7 +8,7 @@ function kstNow(): DateTimeImmutable {
 function requireRule(bool $condition, string $code, string $message, int $http = 400): void {
     if (!$condition) throw new RuleFailure($code, $message, $http);
 }
-function localTime(mixed $raw): DateTimeImmutable {
+function parseBowlingLocalTime(mixed $raw): DateTimeImmutable {
     requireRule(is_string($raw) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::00)?$/D', $raw) === 1,
         'INVALID_TIME', '날짜와 시간을 확인하세요.');
     $input = strlen($raw) === 16 ? $raw . ':00' : $raw;
@@ -17,7 +17,7 @@ function localTime(mixed $raw): DateTimeImmutable {
     return $t;
 }
 function validateWindow(mixed $start, mixed $end, mixed $people, DateTimeImmutable $now): array {
-    $s = localTime($start); $e = localTime($end);
+    $s = parseBowlingLocalTime($start); $e = parseBowlingLocalTime($end);
     requireRule(is_int($people) && $people >= 1 && $people <= 40, 'INVALID_PERSON_COUNT', '인원은 1~40명입니다.');
     requireRule($s >= $now && $s->format('Y-m-d') <= $now->modify('+7 days')->format('Y-m-d'),
         'INVALID_TIME', '오늘부터 D+7까지만 예약할 수 있습니다.');

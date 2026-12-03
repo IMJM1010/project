@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../lib/policy.php';
-$now=localTime('2026-12-03T12:00');
+$now=parseBowlingLocalTime('2026-12-03T12:00');
 function rejects(callable $fn,string $code): void {
     try { $fn(); } catch(RuleFailure $e) { if($e->rule===$code) return; throw $e; }
     throw new RuntimeException('Expected rejection: '.$code);
@@ -16,5 +16,5 @@ rejects(fn()=>validateWindow('2026-12-03T12:30','2026-12-03T13:30',4,$now),'INVA
 rejects(fn()=>validateWindow('2026-12-03T13:00','2026-12-03T14:00',41,$now),'INVALID_PERSON_COUNT');
 rejects(fn()=>validateLanes([1],6),'INSUFFICIENT_LANES');
 rejects(fn()=>validateLanes([1,1],6),'INVALID_LANES');
-rejects(fn()=>localTime('2026-02-30T13:00'),'INVALID_TIME');
+rejects(fn()=>parseBowlingLocalTime('2026-02-30T13:00'),'INVALID_TIME');
 echo "Reservation policy checks passed\n";
