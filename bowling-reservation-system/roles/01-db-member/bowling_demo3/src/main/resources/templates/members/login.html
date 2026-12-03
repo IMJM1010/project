@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><title>볼링장 로그인</title></head>
+<body>
+    <h2>로그인</h2>
+    <p th:if="${message}" th:text="${message}"></p>
+    <p th:if="${param.error}">아이디와 비밀번호 또는 계정 상태를 확인하세요.</p>
+    <form th:action="@{/members/login}" method="post">
+        <label>아이디 <input name="loginId" autocomplete="username" required></label>
+        <label>비밀번호 <input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit">로그인</button>
+    </form>
+    <p><a th:href="@{/members/new}">회원가입</a></p>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>회원 상세 및 제어 (테스트용)</title>
+</head>
+<body>
+    <h2>회원 상세 정보</h2>
+    <p th:if="${message}" th:text="${message}" style="color: green; font-weight: bold;"></p>
+    <p th:if="${errorMessage}" th:text="${errorMessage}" style="color: red; font-weight: bold;"></p>
+
+    <form th:action="@{/members/{id}/edit(id=${member.memberId})}" method="post">
+        <div>회원번호: <span th:text="${member.memberId}"></span></div>
+        <div>로그인 ID (변경불가): <strong th:text="${member.loginId}"></strong></div>
+        <div>상태 / 권한: <span th:text="${member.status}"></span> / <span th:text="${member.role}"></span></div>
+        <div>노쇼 횟수: <strong th:text="${member.noShowCount}"></strong> 회</div>
+        <div>예약 제한 종료일: <span th:text="${member.reservationBlockUntil != null ? member.reservationBlockUntil : '없음'}"></span></div>
+        <div>탈퇴 일시: <span th:text="${member.deactivatedAt != null ? member.deactivatedAt : '-'}"></span></div>
+        <hr>
+        <div>이름: <input type="text" name="memberName" th:value="${member.memberName}" required></div>
+        <div>전화번호: <input type="text" name="phoneNumber" th:value="${member.phoneNumber}" required></div>
+        <div>이메일: <input type="email" name="email" th:value="${member.email}"></div>
+        <br>
+        <button type="submit">정보 수정</button>
+    </form>
+
+    <hr>
+    <h3>상태 및 패널티 테스트</h3>
+    <form th:action="@{/members/{id}/noshow(id=${member.memberId})}" method="post" style="display:inline;">
+        <button type="submit">노쇼 +1회 누적 테스트</button>
+    </form>
+
+    <form th:action="@{/members/{id}/withdraw(id=${member.memberId})}" method="post" style="display:inline;">
+        <button type="submit" style="color: red;">회원 탈퇴 (INACTIVE)</button>
+    </form>
+
+    <br><br>
+    <a th:href="@{/members}"><button type="button">목록으로</button></a>
+</body>
+</html>

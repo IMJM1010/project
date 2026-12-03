@@ -1,0 +1,23 @@
+{
+  "name": "bowling-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "reset": "node -e \"require('fs').rmSync('data/db.json',{force:true});console.log('data/db.json 삭제 완료 - 다음 실행 시 오늘 날짜 기준으로 새로 생성됩니다.')\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

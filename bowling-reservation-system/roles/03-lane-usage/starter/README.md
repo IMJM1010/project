@@ -1,52 +1,43 @@
-# 볼링장 3번 담당: 레인·이용 기록 관리 (V2 · 독립 실행용)
+# 볼링장 3번 담당: 레인·이용 관리 (회의 명세 v1.1)
 
-**기존 5개 테이블은 유지**, 2번 담당자 예약 CRUD 없이 개발 가능한 레인·이용 기능만 모은 예제입니다.
+## 개발 환경
+- JDK 21, Spring Boot 4.2.0, Maven, Spring JDBC, Spring Security, Thymeleaf, Oracle JDBC (ojdbc17), H2
+- 11월 30일 ERD의 6개 테이블·42개 컬럼을 사용합니다. 이 폴더는 3번 담당 기능의 실행·검증 단위입니다.
+- 이전 문서의 Java 17, Boot 3.5.7, 한글 DB 상태값 및 USAGE_SEQ 안내는 이전 버전 기준이며 최신 코드에 적용하지 않습니다.
 
-## 구현된 기능
-- `/lanes`: 전체 레인 및 현재 이용 중 여부
-- `/lanes/{id}`: 해당 레인의 예약/이용 일정, 시설 상태 변경, 이용 시작 버튼
-- `/usages`: 실제 이용 이력, 이용 종료 버튼
-- `LANE` 시설 상태와 `USAGE` 실제 점유 상태를 별도로 관리
-- 예약·레인 배정이 없는 이용 시작 차단
-- 이용 중 중복 시작 방지, 동일 예약·레인의 USAGE 중복 방지
-- 여러 레인 예약에서 모든 레인이 완료되면 예약 전체 `이용완료` 전환
-- 각 변경은 Spring JDBC + `@Transactional`로 처리
-
-## 실행 요건
-- Java 17 이상, Maven (또는 IntelliJ의 Maven 기능), 인터넷 연결(처음 Maven 의존성 다운로드 시)
-- 예시: Spring Boot 3.5.7, Spring JDBC, Thymeleaf, Oracle JDBC, H2
-
-## 1. 혼자 개발: 데모 모드 (추천)
-터미널에서 프로젝트 폴더로 이동 후:
-
-```bash
-mvn spring-boot:run
-```
-
-브라우저: http://localhost:8080/lanes
-
-H2 메모리 DB에 **회원 3, 레인 10, 예약 3, 예약-레인 4, 완료 이용 기록 1**이 자동 입력됩니다.
-- 1번 레인 / 예약 1001: 3명, `예약확정` → 이용 시작 테스트 가능.
-- 2·3번 레인 / 예약 1002: 6명, `예약확정` → 다중 레인 테스트 가능.
-- 4번 레인 / 예약 1003: 이미 `이용완료`.
-- 9번 점검중, 10번 사용불가.
-
-데모 DB는 서버를 재시작하면 초기화됩니다. 이 더미 데이터는 Oracle에 자동으로 입력되지 않습니다.
-
-## 2. 개인 Oracle 연결
-### 2-A. 직접 연결되는 경우 (Windows PowerShell)
+## 로컬 H2 데모 실행 (PowerShell)
 ```powershell
-Test-NetConnection <DB_HOST> -Port 1521
-$env:SPRING_PROFILES_ACTIVE="oracle"
-$env:DB_URL="jdbc:oracle:thin:@//<DB_HOST>:1521/orcl"
-$env:DB_USERNAME="<ORACLE_USER>"
-$env:DB_PASSWORD="<ORACLE_PASSWORD>"
+java -version
+javac -version
+mvn -version
+mvn -U clean compile
+mvn clean test
+$env:SPRING_PROFILES_ACTIVE="demo"
 mvn spring-boot:run
 ```
 
-### 2-B. PuTTY SSH 터널이 허용된 경우
-PuTTY의 `Connection > SSH > Tunnels`: Source `127.0.0.1:11521`, Destination `<DB_HOST>:1521`, Local, Add.
-PuTTY에 로그인한 상태로 유지한 후 Windows PowerShell에서:
+java, javac, Maven의 Java version이 모두 21인지 확인합니다. release version 21 not supported 오류는 Maven이 사용하는 JDK를 점검합니다.
+
+- 접속: http://localhost:8080/lanes
+- 로컬 데모 계정: admin / local-demo-only (DEMO_ADMIN_PASSWORD 환경변수로 변경 가능)
+- 데모는 루프백 주소에만 바인딩되며 서버 재시작 시 메모리 DB가 초기화됩니다.
+- 예약 1001: 1번 레인, 3명. 예약 1002: 2·3번 레인, 6명. 예약 1003: 완료 기록.
+- 9·10번 레인은 점검중 상태입니다.
+
+## 주요 기능
+- 영업시간 13:00~24:00 (Asia/Seoul), Oracle 세션 시간대 통일
+- 레인 조회, 고장/점검 처리, 대체 레인 재배정 및 실패 표시, 점검 완료
+- 첫 이용과 실제 인원 저장을 같은 트랜잭션에서 처리하고 예약 시작 후 정확히 15분부터 첫 일반 시작을 거부합니다.
+- 노쇼 정정 후 재개, 시설 지연 재시도, 미종료 경고 및 종료시각 정정,
+  개별 이용 시작/종료, 미사용, 전체 종료, 이용시간 연장, 추가 레인 배정
+- RESERVATION_LANE 독립 PK 및 USAGE의 배정 ID FK, 영문 상태값
+- Spring Security 관리자 권한, CSRF, Spring JDBC 트랜잭션 및 공통 레인 잠금
+- 모든 일정 변경은 레인 1~10을 먼저 잠급니다. 고장 배정 교체는 예약 단위로 처리합니다.
+
+## Oracle 19c 연결
+개인용 빈 스키마에서 `sql/03_v11_schema_fresh_only.sql` 실행 후 `sql/05_seed_oracle_test_only.sql`을 실행합니다. 기존 공유 DB에는 1번 담당자가 배포한 v1.1 스키마를 사용합니다. 이전 v1.5 SQL은 이전 버전 재현용입니다.
+
+SSH 터널을 사용하는 경우 학교 정책에 따라 허용된 터널을 먼저 연결합니다.
 
 ```powershell
 Test-NetConnection 127.0.0.1 -Port 11521
@@ -57,70 +48,19 @@ $env:DB_PASSWORD="<ORACLE_PASSWORD>"
 mvn spring-boot:run
 ```
 
-**학교 SSH 포워딩 정책이 허용될 경우에만 사용.** DB 계정은 SQL*Plus의 개인 Oracle 계정이고, SSH 계정과 별개입니다.
+Oracle 로그인은 MEMBER_IDENTITY에 연결된 차단되지 않은 ADMIN 계정과 BCrypt 해시를 확인합니다.
 
-### Oracle에 필요한 기존 데이터
-- LANE에 1개 이상 등록, 기존 테이블들 및 CHECK 제약조건 정상
-- 이용 시작 시 RESERVATION과 RESERVATION_LANE에 유효 배정이 있어야 함
-- USAGE ID 발급용 `USAGE_SEQ` 생성 필요 (sql/01_create_usage_sequence_once.sql 안내 참고)
-- Oracle 프로필에서는 **스키마 생성·더미데이터 자동 실행 안 함** (`spring.sql.init.mode=never`)
+## 검증 및 통합
+- H2 테스트와 Oracle 테스트는 별도로 수행합니다.
+- 1번의 노쇼 스케줄러·관리자 정정 서비스는 같은 트랜잭션에서 공통 잠금 후 `UsageRepository.claimNoShow(reservationId, time)`을 호출합니다. 반환값이 true인 경우에만 제재를 판정합니다. 정정이 커밋된 뒤 관리자가 3번의 `resumeCorrectedReservation`을 호출합니다. 재개 실패는 이미 커밋된 정정에 영향을 주지 않습니다.
+- 2번 예약 담당자는 중복 검사 시 interval 끝점이 맞닿는 예약을 허용하고, 수정 중인 예약을 제외합니다. 점유 기간은 배정 시작에서 유효 예약 종료까지입니다.
+- 4번 화면 연동은 `UsageController`의 시작·재배정·재개·종료시각 정정 요청과 `findUnfinishedUsages()`를 사용합니다.
 
-## 3. 팀 프로젝트 병합 시 주의
-[docs/CONNECTION_AND_INTEGRATION.md](docs/CONNECTION_AND_INTEGRATION.md)에 연결 단계, 역할 인터페이스, 파일 병합 순서, 필수 테스트를 자세히 정리했습니다.
-
-## 4. 파일 구조
-```
-src/main/java/com/example/bowling/
- ├─ LaneUsageApplication.java                (독립 실행용; 팀 병합 시 추가 금지)
- ├─ controller/{Home,Lane,Usage}Controller.java
- ├─ service/{BusinessException,Lane,Usage}Service.java
- ├─ repository/{Lane,Usage}Repository.java
- └─ dto/{LaneInfo,LaneSchedule,UsageInfo}.java
-src/main/resources/
- ├─ application.properties
- ├─ application-demo.properties
- ├─ application-oracle.properties
- ├─ db/h2-{schema,data}.sql                 (데모 전용)
- ├─ templates/lanes/{list,detail}.html
- ├─ templates/usages/list.html
- └─ static/css/style.css
-sql/
- ├─ 00_check_oracle.sql                     (읽기 전용)
- ├─ 01_create_usage_sequence_once.sql      (선택: 1회 실행)
- └─ 02_manual_queries.sql                  (읽기 전용)
-```
-
-## 5. 추가 완료 작업 (V2)
-- **이용 종료의 잠금 순서를 수정했습니다.** 시작/종료 모두 레인 → 예약 → 이용 기록 순으로 잠가 동시 요청 시 교착 위험을 줄였습니다.
-- 레인 상세 조회를 전체 레인 조회 대신 해당 레인 단건 조회로 변경했습니다.
-- H2 데모 스키마에 예약 2시간/최소 인원, 이용시간 검증 제약조건을 보강했습니다.
-- `src/test/java`에 독립 H2 통합 테스트 11개와 화면 요청 테스트 3개를 추가했습니다.
-- 연결/테스트/협업 인계 문서: [DB 연결](docs/DB_CONNECTION_WINDOWS.md), [API와 테스트](docs/API_AND_TESTS.md), [팀 전달 문서](docs/HANDOFF_TEAM.md).
-- **실제 사용자의 Oracle 접속이나 데이터 변경은 하지 않았습니다.**
-
-## 5. 테스트
-1. `/lanes`에서 레인 1~10과 상태 확인
-2. `/lanes/1`에서 예약 1001 이용 시작 → `/usages`에서 실제 시작 확인
-3. `/usages`에서 이용 종료 → 예약 완료 상태 확인
-4. `/lanes/2`에서 예약 1002 시작, `/lanes/3`에서도 시작 → 한 레인 종료 후 예약은 이용중, 둘 다 종료 후 이용완료
-5. 레인 9/10의 시작은 거절되어야 함. 등록된 예약 없이 이용 시작 시도는 거절되어야 함.
-
-## 6. 검증의 한계
-현재 생성 환경에 Maven이 없고 외부 Maven 저장소 네트워크 연결도 없어 **실제 Spring Boot 구동/Oracle 접속 테스트는 수행하지 못했습니다**. 파일/SQL의 구조적 검사만 수행했습니다. 처음 실행 시 IDE의 Maven 의존성 해결 및 Oracle 기존 CHECK 제약조건 오류를 별도로 점검해야 합니다.
-
-## 7. 보안
-- 본 예제는 학습/로컬 시연용이며 로그인·권한 관리·CSRF 검증을 구현하지 않았습니다.
-- 학교/공용 Oracle DB에 대해 무단 DDL·초기화 금지.
-- 비밀번호는 환경변수로 주입, GitHub 커밋 금지.
-
-
-### Windows에서 자동 테스트 실행
-
+## Oracle 테스트 데이터 준비
+DDL 및 초기 레인 생성 이후, 별도의 개인 테스트 스키마에서만 실행합니다. 이미 입력된 데이터가 있으면 시드가 중단됩니다. Windows PowerShell에서 프로젝트 컴파일 후:
 ```powershell
-# 프로젝트 폴더에서
-mvn test
-# 성공 시 데모 모드로 웹 실행
-mvn spring-boot:run
+mvn dependency:build-classpath '-Dmdep.outputFile=target/classpath.txt'
+$cp = (Get-Content target/classpath.txt -Raw).Trim()
+java -cp "target/classes;$cp" com.example.bowling.tools.OracleAdminHashTool
 ```
-
-한글/제약조건이 깨진 기존 개인 Oracle 계정의 데이터를 사용하지 않고 **데모에서 기능부터 검증**하세요. Oracle 연결은 [별도 가이드](docs/DB_CONNECTION_WINDOWS.md)를 따라 진행합니다.
+로컬 콘솔에서 테스트용 비밀번호를 입력하면 BCrypt 해시가 생성됩니다. SQL*Plus에서 `@05_seed_oracle_test_only.sql`을 실행하고 해당 해시를 입력합니다. 로그인 ID는 `role3_test_admin`입니다. 비밀번호와 해시를 저장소에 올리지 마세요. 테스트 예약 시간은 실행 시각과 영업시간에 맞춰 생성되므로 영업시간 밖에는 다음 이용 가능 시간까지 시작이 제한됩니다.

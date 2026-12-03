@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>회원가입 / 재가입 (테스트용)</title>
+</head>
+<body>
+    <h2>신규 회원가입 (탈퇴 회원은 기존 로그인ID + 전화번호 입력 시 재활성화)</h2>
+    <p th:if="${errorMessage}" th:text="${errorMessage}" style="color: red; font-weight: bold;"></p>
+
+    <form th:action="@{/members}" method="post">
+        <div>로그인 ID: <input type="text" name="loginId" required></div>
+        <div>비밀번호: <input type="password" name="passwordHash" required></div>
+        <div>이름: <input type="text" name="memberName" required></div>
+        <div>전화번호: <input type="text" name="phoneNumber" placeholder="01012345678" required></div>
+        <div>이메일(선택): <input type="email" name="email"></div>
+        <br>
+        <button type="submit">가입하기</button>
+        <a th:href="@{/members}"><button type="button">목록으로</button></a>
+    </form>
+</body>
+</html>

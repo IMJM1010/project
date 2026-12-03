@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>회원 목록 (v1.1)</title>
+</head>
+<body>
+    <h2>회원 목록 및 노쇼 현황</h2>
+
+    <div th:if="${message}" style="color: green; margin-bottom: 10px;" th:text="${message}"></div>
+    <div th:if="${error}" style="color: red; margin-bottom: 10px;" th:text="${error}"></div>
+
+    <nav><a th:href="@{/lanes}">레인 관리</a> · <a th:href="@{/usages}">이용 기록</a></nav>
+    <form th:action="@{/logout}" method="post"><button>로그아웃</button></form>
+
+    <table border="1" cellpadding="8" cellspacing="0">
+        <thead>
+            <tr>
+                <th>회원 PK</th>
+                <th>식별 PK</th>
+                <th>아이디</th>
+                <th>이름</th>
+                <th>전화번호</th>
+                <th>권한</th>
+                <th>최근 30일 노쇼</th>
+                <th>상세</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="m : ${members}">
+                <td th:text="${m.memberId}"></td>
+                <td th:text="${m.identityId}"></td>
+                <td th:text="${m.loginId}"></td>
+                <td th:text="${m.memberName}"></td>
+                <td th:text="${m.phoneNumber}"></td>
+                <td th:text="${m.role}"></td>
+                <td th:text="${m.recentNoShowCount} + '회'"></td>
+                <td><a th:href="@{/members/{id}(id=${m.memberId})}">관리</a></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- 관리자 전용 노쇼 정정 테스트 폼 -->
+    <div style="margin-top: 20px; padding: 10px; border: 1px solid #999;">
+        <h4>[관리자 전용] 노쇼 수동 정정</h4>
+        <form th:action="@{/members/noshow/correct}" method="post">
+            예약 ID: <input type="number" name="reservationId" min="1" required style="width: 80px;">
+            정정 사유: <input type="text" name="reason" placeholder="예: 시스템 오류 정정" required>
+            <button type="submit">노쇼 정정 실행</button>
+        </form>
+    </div>
+</body>
+</html>
