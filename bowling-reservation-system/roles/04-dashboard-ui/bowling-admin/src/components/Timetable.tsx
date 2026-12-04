@@ -57,7 +57,7 @@ export default function Timetable({ date, views, lanes, now, selectedId, onSelec
           state: blockState(v, usage, now),
           startIdx,
           endIdx,
-          blockedLane: lane.lane_status !== "ACTIVE",
+          blockedLane: lane.lane_status === "MAINTENANCE",
         });
         map.set(lane.lane_id, arr);
       }
@@ -129,7 +129,7 @@ export default function Timetable({ date, views, lanes, now, selectedId, onSelec
 
           {/* 레인 행 */}
           {sortedLanes.map((lane) => {
-            const blocked = lane.lane_status !== "ACTIVE";
+            const blocked = lane.lane_status === "MAINTENANCE";
             const items = itemsByLane.get(lane.lane_id) ?? [];
             return (
               <div key={lane.lane_id} className="flex border-b border-slate-100 last:border-b-0">

@@ -4,6 +4,8 @@ import type { Tone } from "../components/Badge";
 type Meta = { label: string; tone: Tone };
 
 export const RESERVATION_STATUS: Record<ReservationStatus, Meta> = {
+  IN_USE: { label: "이용 중", tone: "emerald" },
+  REALLOCATION_FAILED: { label: "재배정 실패", tone: "rose" },
   CONFIRMED: { label: "예약 확정", tone: "blue" },
   COMPLETED: { label: "이용 완료", tone: "slate" },
   CANCELLED: { label: "취소", tone: "gray" },
@@ -18,6 +20,7 @@ export const USAGE_STATUS: Record<UsageStatus, Meta> = {
 };
 
 export const LANE_STATUS: Record<LaneStatus, Meta> = {
+  IN_USE: { label: "이용 중", tone: "emerald" },
   ACTIVE: { label: "정상 운영", tone: "emerald" },
   MAINTENANCE: { label: "점검 중", tone: "amber" },
   BROKEN: { label: "고장", tone: "rose" },

@@ -11,7 +11,7 @@ final class Reservations {
             'FORBIDDEN', '유효한 계정 및 권한이 필요합니다.', 403);
         return $a;
     }
-    private function lockLanes(): void {
+    public function lockLanes(): void {
         for ($i=1; $i<=10; $i++) {
             if (!$this->db->one("SELECT lane_id FROM LANE WHERE lane_id=:id FOR UPDATE WAIT 5", ['id'=>$i])) throw new DbFailure('Missing lane');
         }

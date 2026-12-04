@@ -1,45 +1,46 @@
-/**
- * API 서비스 계층 — 화면(컴포넌트)은 오직 이 파일의 함수만 호출합니다.
- * 백엔드 연동 시 각 함수 본문을 fetch/axios 호출로 교체하면 UI 코드는 그대로 둘 수 있습니다.
- *
- *  fetchSnapshot        → GET    /api/admin/snapshot
- *  checkIn              → POST   /api/admin/reservations/:id/check-in
- *  finishUsage          → POST   /api/admin/reservations/:id/finish
- *  markNoShow           → POST   /api/admin/reservations/:id/no-show
- *  cancelReservation    → POST   /api/admin/reservations/:id/cancel
- *  updateLaneStatus     → PATCH  /api/admin/lanes/:laneId  { lane_status }
- */
 import type { LaneStatus, Snapshot } from "../types";
-import * as db from "./mockDb";
 
-const latency = (ms = 150) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const apiUrl = new URL("../api.php", window.location.href);
+let csrf: string | undefined;
+
+async function request<T>(action: string, input?: object): Promise<T> {
+  const url = new URL(apiUrl);
+  url.searchParams.set("action", action);
+  const response = await fetch(url, input === undefined ? {} : {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf ?? "" },
+    body: JSON.stringify(input),
+  });
+  const result = await response.json();
+  if (response.status === 401) window.location.assign(new URL("./", apiUrl));
+  if (response.status === 403 && result.code === "CSRF") csrf = undefined;
+  if (!response.ok) throw new Error(result.message);
+  return result;
+}
+
+async function change(action: string, input: object): Promise<void> {
+  if (!csrf) csrf = (await request<{ csrf: string }>("session")).csrf;
+  await request(action, input);
+}
 
 export async function fetchSnapshot(): Promise<Snapshot> {
-  await latency();
-  return db.getSnapshot();
+  const { data } = await request<{ data: Snapshot }>("admin-snapshot");
+  return {
+    ...data,
+    lanes: data.lanes.map((lane) => ({
+      ...lane,
+      lane_status: (lane.lane_status as string) === "AVAILABLE" ? "ACTIVE" : lane.lane_status,
+    })),
+  };
 }
 
-export async function checkIn(reservationId: number): Promise<void> {
-  await latency();
-  db.checkIn(reservationId);
-}
-
-export async function finishUsage(reservationId: number): Promise<void> {
-  await latency();
-  db.finishUsage(reservationId);
-}
-
-export async function markNoShow(reservationId: number): Promise<void> {
-  await latency();
-  db.markNoShow(reservationId);
-}
-
-export async function cancelReservation(reservationId: number): Promise<void> {
-  await latency();
-  db.cancelReservation(reservationId);
-}
-
-export async function updateLaneStatus(laneId: number, status: LaneStatus): Promise<void> {
-  await latency();
-  db.updateLaneStatus(laneId, status);
-}
+export const checkIn = (id: number, actualPeople: number) =>
+  change("admin-reservation", { id, operation: "check-in", actualPeople });
+export const finishUsage = (id: number) => change("admin-reservation", { id, operation: "finish" });
+export const extendUsage = (id: number, minutes: number) => change("admin-reservation", { id, operation: "extend", minutes });
+export const correctNoShow = (id: number, reason: string) => change("admin-reservation", { id, operation: "correct-noshow", reason });
+export const correctEnd = (id: number, endTime: string) => change("admin-reservation", { id, operation: "correct-end", endTime });
+export const markNoShow = (id: number) => change("admin-reservation", { id, operation: "no-show" });
+export const cancelReservation = (id: number) => change("admin-reservation", { id, operation: "cancel" });
+export const updateLaneStatus = (id: number, status: LaneStatus) =>
+  change("admin-lane", { id, status: status === "ACTIVE" ? "AVAILABLE" : status });

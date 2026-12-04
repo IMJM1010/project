@@ -12,11 +12,11 @@ interface Props {
   onChange: (lane: Lane, next: LaneStatus) => void;
 }
 
-const OPTIONS: LaneStatus[] = ["ACTIVE", "MAINTENANCE", "BROKEN"];
+const OPTIONS: LaneStatus[] = ["ACTIVE", "MAINTENANCE"];
 
 export default function LaneManager({ lanes, views, date, busy, onChange }: Props) {
   const sorted = [...lanes].sort((a, b) => a.lane_number - b.lane_number);
-  const blockedCount = sorted.filter((l) => l.lane_status !== "ACTIVE").length;
+  const blockedCount = sorted.filter((l) => l.lane_status === "MAINTENANCE").length;
 
   return (
     <section>
@@ -36,7 +36,7 @@ export default function LaneManager({ lanes, views, date, busy, onChange }: Prop
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         {sorted.map((lane) => {
           const meta = LANE_STATUS[lane.lane_status];
-          const blocked = lane.lane_status !== "ACTIVE";
+          const blocked = lane.lane_status === "MAINTENANCE";
           const info = laneDayInfo(views, lane.lane_id, date);
           return (
             <div

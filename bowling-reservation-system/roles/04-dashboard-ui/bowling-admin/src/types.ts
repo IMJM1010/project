@@ -6,13 +6,13 @@ export interface Member {
   member_id: number;
   name: string;
   phone: string;
-  gender: "M" | "F";
+  gender?: "M" | "F";
   join_date: string; // YYYY-MM-DD
-  member_grade: MemberGrade;
+  member_grade?: MemberGrade;
 }
 
 // RESERVATION
-export type ReservationStatus = "CONFIRMED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+export type ReservationStatus = "CONFIRMED" | "IN_USE" | "REALLOCATION_FAILED" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
 export interface Reservation {
   reservation_id: number;
   member_id: number;
@@ -30,7 +30,7 @@ export interface ReservationLane {
 }
 
 // LANE
-export type LaneStatus = "ACTIVE" | "MAINTENANCE" | "BROKEN";
+export type LaneStatus = "ACTIVE" | "IN_USE" | "MAINTENANCE" | "BROKEN";
 export interface Lane {
   lane_id: number;
   lane_number: number;
@@ -40,7 +40,7 @@ export interface Lane {
 // USAGE (예약 × 레인별 실제 이용 기록)
 export type UsageStatus = "WAITING" | "IN_USE" | "FINISHED" | "VOID";
 export interface Usage {
-  usage_id: number;
+  usage_id: number | null;
   reservation_id: number;
   lane_id: number;
   actual_start_time: string | null; // HH:MM

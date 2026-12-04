@@ -2,11 +2,11 @@ import { CalendarDays, LogIn, LogOut, TriangleAlert, UserX, XCircle } from "luci
 import type { ReactNode } from "react";
 import type { ReservationView } from "../lib/derive";
 import { usageSummary } from "../lib/derive";
-import { GRADE, LANE_STATUS, RESERVATION_STATUS, USAGE_STATUS } from "../lib/labels";
+import { LANE_STATUS, RESERVATION_STATUS, USAGE_STATUS } from "../lib/labels";
 import { formatDateKo } from "../lib/time";
 import Badge from "./Badge";
 
-export type DetailAction = "checkin" | "finish" | "noshow" | "cancel";
+export type DetailAction = "checkin" | "finish" | "noshow" | "cancel" | "extend" | "correct-noshow" | "correct-end";
 
 interface Props {
   view: ReservationView;
@@ -84,7 +84,6 @@ export default function ReservationDetail({ view: v, busy, onAction }: Props) {
         <dl className="grid grid-cols-2 gap-4">
           <Field label="이름">{v.member?.name ?? "-"}</Field>
           <Field label="연락처">{v.member?.phone ?? "-"}</Field>
-          <Field label="회원 등급">{v.member ? <Badge tone={GRADE[v.member.member_grade].tone}>{GRADE[v.member.member_grade].label}</Badge> : "-"}</Field>
           <Field label="가입일">{v.member?.join_date ?? "-"}</Field>
         </dl>
       </Section>
@@ -169,6 +168,9 @@ export default function ReservationDetail({ view: v, busy, onAction }: Props) {
             예약 취소
           </button>
         </div>
+        {canFinish && <button type="button" disabled={busy} onClick={() => onAction("extend", v)} className={`${btn} mt-3 bg-navy-900 text-white`}>시간 연장</button>}
+        {canFinish && <button type="button" disabled={busy} onClick={() => onAction("correct-end", v)} className={`${btn} mt-3 bg-navy-900 text-white`}>이전 영업일 종료 정정</button>}
+        {v.reservation_status === "NO_SHOW" && <button type="button" disabled={busy} onClick={() => onAction("correct-noshow", v)} className={`${btn} mt-3 bg-navy-900 text-white`}>노쇼 정정</button>}
         {!canCheckIn && confirmed && blockedLanes.length > 0 && (
           <p className="mt-2 text-xs text-rose-600">점검/고장 레인이 배정되어 체크인할 수 없습니다.</p>
         )}

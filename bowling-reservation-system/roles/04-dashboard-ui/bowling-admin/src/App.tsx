@@ -82,9 +82,26 @@ export default function App() {
   const handleAction = (action: DetailAction, v: ReservationView) => {
     const who = `${v.member?.name ?? "예약자"} (#${v.reservation_id})`;
     switch (action) {
-      case "checkin":
-        void run(() => api.checkIn(v.reservation_id), `${who} 체크인 완료`);
+      case "checkin": {
+        const people = window.prompt("실제 방문 인원", String(v.person_count));
+        if (people !== null) void run(() => api.checkIn(v.reservation_id, Number(people)), `${who} 체크인 완료`);
         break;
+      }
+      case "extend": {
+        const minutes = window.prompt("연장할 시간(분)", "30");
+        if (minutes !== null) void run(() => api.extendUsage(v.reservation_id, Number(minutes)), "이용 시간을 연장했습니다.");
+        break;
+      }
+      case "correct-noshow": {
+        const reason = window.prompt("노쇼 정정 사유");
+        if (reason) void run(() => api.correctNoShow(v.reservation_id, reason), "노쇼를 정정했습니다.");
+        break;
+      }
+      case "correct-end": {
+        const endTime = window.prompt("실제 종료 시각 (YYYY-MM-DDTHH:MM)");
+        if (endTime) void run(() => api.correctEnd(v.reservation_id, endTime), "종료 시각을 정정했습니다.");
+        break;
+      }
       case "finish":
         void run(() => api.finishUsage(v.reservation_id), `${who} 이용 종료 처리`);
         break;
@@ -124,7 +141,7 @@ export default function App() {
         conflicts.length > 0 ? (
           <>
             이 레인에 아직 끝나지 않은 확정 예약이 <b className="text-rose-600">{conflicts.length}건</b> 있어요. 변경하면 해당
-            예약은 타임테이블에 경고로 표시되며, 레인 변경 또는 고객 안내가 필요합니다.
+            예약은 가능한 다른 레인으로 이동합니다. 대체 레인이 부족하면 변경이 취소됩니다.
           </>
         ) : (
           "변경하면 이 레인은 예약 불가 상태가 되고 타임테이블에 차단으로 표시돼요."

@@ -1,8 +1,8 @@
-// 운영 시간: 13:00 ~ 22:30, 30분 블록
+// 운영 시간: 13:00 ~ 24:00, 30분 블록
 export const OPEN_MIN = 13 * 60;
-export const CLOSE_MIN = 22 * 60 + 30;
+export const CLOSE_MIN = 24 * 60;
 export const SLOT_MIN = 30;
-export const SLOT_COUNT = (CLOSE_MIN - OPEN_MIN) / SLOT_MIN; // 19
+export const SLOT_COUNT = (CLOSE_MIN - OPEN_MIN) / SLOT_MIN;
 
 export const toMin = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);

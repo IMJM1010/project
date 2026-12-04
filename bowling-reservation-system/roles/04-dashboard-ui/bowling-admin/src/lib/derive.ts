@@ -82,7 +82,7 @@ export interface Summary {
 
 export function computeSummary(views: ReservationView[], lanes: Lane[], date: string): Summary {
   const day = views.filter((v) => v.reservation_date === date);
-  const operable = lanes.filter((l) => l.lane_status === "ACTIVE");
+  const operable = lanes.filter((l) => l.lane_status === "ACTIVE" || l.lane_status === "IN_USE");
   const operableIds = new Set(operable.map((l) => l.lane_id));
 
   const inUse = new Set<number>();
@@ -91,7 +91,7 @@ export function computeSummary(views: ReservationView[], lanes: Lane[], date: st
   // 가동률 = (취소·노쇼 제외 예약의 레인 점유 시간) ÷ (정상 운영 레인 수 × 운영 시간)
   let booked = 0;
   for (const v of day) {
-    if (v.reservation_status !== "CONFIRMED" && v.reservation_status !== "COMPLETED") continue;
+    if (!["CONFIRMED", "IN_USE", "COMPLETED"].includes(v.reservation_status)) continue;
     const minutes = toMin(v.end_time) - toMin(v.start_time);
     booked += minutes * v.lanes.filter((l) => operableIds.has(l.lane_id)).length;
   }
@@ -139,7 +139,7 @@ export function occupancyBySlot(views: ReservationView[], date: string): number[
   const arr = Array<number>(SLOT_COUNT).fill(0);
   for (const v of views) {
     if (v.reservation_date !== date) continue;
-    if (v.reservation_status !== "CONFIRMED" && v.reservation_status !== "COMPLETED") continue;
+    if (!["CONFIRMED", "IN_USE", "COMPLETED"].includes(v.reservation_status)) continue;
     const s = Math.max(0, Math.floor((toMin(v.start_time) - OPEN_MIN) / SLOT_MIN));
     const e = Math.min(SLOT_COUNT, Math.ceil((toMin(v.end_time) - OPEN_MIN) / SLOT_MIN));
     for (let i = s; i < e; i++) arr[i] += v.lanes.length;
