@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>통계</title>
+  <link rel="stylesheet" href="css/common.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+  <main class="main">
+    <section class="card"><h2>평균 실제 이용 시간</h2><div id="usage"></div></section>
+
+    <div class="grid cols-2" style="margin-top:var(--gap)">
+      <section class="card"><h2>날짜별 예약 건수</h2><div id="daily"></div><canvas id="dailyChart"></canvas></section>
+      <section class="card"><h2>레인별 예약 횟수</h2><div id="lanes"></div><canvas id="laneChart"></canvas></section>
+    </div>
+
+    <div class="grid cols-2" style="margin-top:var(--gap)">
+      <section class="card"><h2>예약 3회 이상 회원</h2><div id="top"></div></section>
+      <section class="card"><h2>예약 0건 회원</h2><div id="zero"></div></section>
+    </div>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script>
+    renderLayout('통계');
+    const $ = id => document.getElementById(id);
+
+    function bar(canvasId, labels, values, label) {
+      new Chart($(canvasId), {
+        type: 'bar',
+        data: { labels, datasets: [{ label, data: values, backgroundColor: '#2563eb' }] },
+        options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+      });
+    }
+    function memberTable(el, rows) {
+      if (!rows.length) return showEmpty(el);
+      el.innerHTML = `<table><thead><tr><th>ID</th><th>이름</th><th>예약</th></tr></thead><tbody>` +
+        rows.map(r => `<tr><td>${esc(r.member_id)}</td><td>${esc(r.name)}</td><td>${esc(r.cnt)}</td></tr>`).join('') +
+        '</tbody></table>';
+    }
+
+    async function run() {
+      // 각 영역을 독립적으로 불러서 한 곳이 실패해도 나머지는 표시
+      api('stats-usage').then(u => {
+        $('usage').innerHTML = u.avg_min === null
+          ? '<div class="state">완료된 이용 기록이 없습니다</div>'
+          : `<div class="num">${esc(u.avg_min)}분</div><div class="state">완료 ${esc(u.cnt)}건 기준</div>`;
+      }).catch(e => showError($('usage'), e));
+
+      api('stats-daily').then(rows => {
+        if (!rows.length) return showEmpty($('daily'));
+        bar('dailyChart', rows.map(r => r.d), rows.map(r => +r.cnt), '예약 건수');
+      }).catch(e => showError($('daily'), e));
+
+      api('stats-lanes').then(rows => {
+        if (!rows.length) return showEmpty($('lanes'));
+        bar('laneChart', rows.map(r => r.lane_number + '번'), rows.map(r => +r.cnt), '예약 횟수');
+      }).catch(e => showError($('lanes'), e));
+
+      api('stats-members').then(m => {
+        memberTable($('top'), m.top);
+        memberTable($('zero'), m.zero);
+      }).catch(e => { showError($('top'), e); showError($('zero'), e); });
+    }
+    run();
+  </script>
+</body>
+</html>

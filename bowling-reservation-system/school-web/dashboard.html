@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>대시보드</title>
+  <link rel="stylesheet" href="css/common.css">
+</head>
+<body>
+  <main class="main">
+    <section class="grid cols-3" id="counts"></section>
+
+    <div class="grid cols-2" style="margin-top:var(--gap)">
+      <section class="card"><h2>예약 상태별 건수</h2><div id="byStatus"></div></section>
+      <section class="card"><h2>레인 상태 현황</h2><div id="laneStatus"></div></section>
+    </div>
+
+    <section class="card" style="margin-top:var(--gap)">
+      <h2>날짜별 예약 목록
+        <input type="date" id="date" style="margin-left:8px">
+        <button class="btn ghost" id="reload" style="margin-left:4px">조회</button>
+      </h2>
+      <div id="today"></div>
+    </section>
+  </main>
+
+  <script src="js/common.js"></script>
+  <script>
+    renderLayout('대시보드');
+    const $ = id => document.getElementById(id);
+   $('date').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+    async function load() {
+      [$('counts'), $('byStatus'), $('laneStatus'), $('today')].forEach(showLoading);
+      try {
+        const d = await api('dashboard-summary', { date: $('date').value });
+
+        $('counts').innerHTML = [
+          ['전체 회원', d.counts.members], ['전체 예약', d.counts.reservations], ['전체 레인', d.counts.lanes],
+        ].map(([t, n]) => `<div class="card"><h2>${t}</h2><div class="num">${esc(n)}</div></div>`).join('');
+
+        const pills = rows => rows.length
+          ? rows.map(r => `<div style="margin:6px 0">${badge(r.status)} <b>${esc(r.cnt)}</b>건</div>`).join('')
+          : '<div class="state">데이터가 없습니다</div>';
+        $('byStatus').innerHTML = pills(d.byStatus);
+        $('laneStatus').innerHTML = pills(d.laneStatus);
+
+        if (!d.today.length) { showEmpty($('today'), d.date + ' 예약이 없습니다'); return; }
+        $('today').innerHTML = `<table><thead><tr>
+          <th>번호</th><th>회원</th><th>시간</th><th>레인</th><th>상태</th></tr></thead><tbody>` +
+          d.today.map(r => `<tr><td>${esc(r.id)}</td><td>${esc(r.member_name)}</td>
+            <td>${esc(r.start_time)} ~ ${esc(r.end_time)}</td><td>${esc(r.lanes)}</td>
+            <td>${badge(r.status)}</td></tr>`).join('') + '</tbody></table>';
+      } catch (e) {
+        [$('counts'), $('byStatus'), $('laneStatus'), $('today')].forEach(el => showError(el, e));
+      }
+    }
+    $('reload').onclick = load;
+    load();
+  </script>
+</body>
+</html>

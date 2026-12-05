@@ -1,0 +1,7 @@
+# Local Oracle credentials and environment files
+/private/bowling/config.php
+.env
+.env.*
+
+# The root repository ignores *.js; this web snapshot includes these assets.
+!*.js
